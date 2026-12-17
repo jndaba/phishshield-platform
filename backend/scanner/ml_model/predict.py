@@ -26,6 +26,12 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(
     CURRENT_DIR,
     "models",
+    "url_classifier.pkl",
+)
+
+FALLBACK_MODEL_PATH = os.path.join(
+    CURRENT_DIR,
+    "models",
     "phishing_url_model.pkl",
 )
 
@@ -67,6 +73,17 @@ _MODEL_METADATA = {}
 _PHISHING_THRESHOLD = DEFAULT_PHISHING_THRESHOLD
 
 
+def _resolve_model_path():
+    """Find url_classifier.pkl first, falling back to phishing_url_model.pkl."""
+    if os.path.exists(MODEL_PATH):
+        return MODEL_PATH
+    if os.path.exists(FALLBACK_MODEL_PATH):
+        return FALLBACK_MODEL_PATH
+    raise FileNotFoundError(
+        f"PhishShield model not found. Checked: {MODEL_PATH} and {FALLBACK_MODEL_PATH}"
+    )
+
+
 def get_model_and_metadata():
     """Lazily loads and caches the model on the first scan request."""
     global _CLASSIFIER_MODEL, _MODEL_METADATA, _PHISHING_THRESHOLD
@@ -74,10 +91,8 @@ def get_model_and_metadata():
     if _CLASSIFIER_MODEL is not None:
         return _CLASSIFIER_MODEL, _PHISHING_THRESHOLD
 
-    if not os.path.exists(MODEL_PATH):
-        raise FileNotFoundError(f"PhishShield model not found at: {MODEL_PATH}")
-
-    loaded_object = joblib.load(MODEL_PATH)
+    resolved_path = _resolve_model_path()
+    loaded_object = joblib.load(resolved_path)
 
     # Support dictionary format: {"model": classifier, "metadata": {...}}
     if isinstance(loaded_object, dict) and "model" in loaded_object:
