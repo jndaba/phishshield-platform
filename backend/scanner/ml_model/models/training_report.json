@@ -1,5 +1,5 @@
 {
-    "training_date": "2026-12-16T16:20:23",
+    "training_date": "2026-12-18T01:21:25",
     "dataset_path": "C:\\Users\\MAGGIE\\phishshield-platform\\backend\\scanner\\ml_model\\dataset\\phishing_site_urls.csv",
     "dataset_rows_used": 507071,
     "training_samples": 405656,
@@ -81,149 +81,148 @@
         "threshold": 0.5,
         "algorithm": "RandomForestClassifier",
         "n_estimators": 100,
-        "max_depth": 16,
-        "min_samples_leaf": 20,
+        "max_depth": 22,
         "random_state": 42,
-        "training_date": "2026-12-16T16:20:22"
+        "training_date": "2026-12-18T01:21:23"
     },
     "metrics": {
         "threshold": 0.5,
-        "accuracy": 0.9122614997781393,
-        "precision": 0.9115409565371233,
-        "recall": 0.6763071537956683,
-        "f1": 0.7764995478750125,
-        "true_negatives": 77060,
-        "false_positives": 1500,
-        "false_negatives": 7398,
-        "true_positives": 15457,
-        "false_positive_rate": 0.01909368635437882,
+        "accuracy": 0.9268056993541389,
+        "precision": 0.9148387096774193,
+        "recall": 0.744519798731131,
+        "f1": 0.8209383669038717,
+        "true_negatives": 76976,
+        "false_positives": 1584,
+        "false_negatives": 5839,
+        "true_positives": 17016,
+        "false_positive_rate": 0.020162932790224034,
         "threshold_comparison": {
             "0.3": {
-                "precision": 0.7833162041795135,
-                "recall": 0.8003500328155765,
-                "f1": 0.7917415110264678,
-                "true_negatives": 73500,
-                "false_positives": 5060,
-                "false_negatives": 4563,
-                "true_positives": 18292
+                "precision": 0.7998602720585214,
+                "recall": 0.8515860861955808,
+                "f1": 0.8249131135034331,
+                "true_negatives": 73690,
+                "false_positives": 4870,
+                "false_negatives": 3392,
+                "true_positives": 19463
             },
             "0.35": {
-                "precision": 0.8173347479127266,
-                "recall": 0.7752789323999125,
-                "f1": 0.7957515606053801,
-                "true_negatives": 74600,
-                "false_positives": 3960,
-                "false_negatives": 5136,
-                "true_positives": 17719
+                "precision": 0.836850757542098,
+                "recall": 0.8241085101728287,
+                "f1": 0.8304307570212953,
+                "true_negatives": 74888,
+                "false_positives": 3672,
+                "false_negatives": 4020,
+                "true_positives": 18835
             },
             "0.4": {
-                "precision": 0.8473915650609635,
-                "recall": 0.7419820608182017,
-                "f1": 0.7911913593206896,
-                "true_negatives": 75506,
-                "false_positives": 3054,
-                "false_negatives": 5897,
-                "true_positives": 16958
+                "precision": 0.8662840337728869,
+                "recall": 0.7990811638591118,
+                "f1": 0.8313266722807656,
+                "true_negatives": 75741,
+                "false_positives": 2819,
+                "false_negatives": 4592,
+                "true_positives": 18263
             },
             "0.45": {
-                "precision": 0.8808180535966149,
-                "recall": 0.7104353533143732,
-                "f1": 0.786504880234445,
-                "true_negatives": 76363,
-                "false_positives": 2197,
-                "false_negatives": 6618,
-                "true_positives": 16237
+                "precision": 0.8907078975291799,
+                "recall": 0.7712973091227302,
+                "f1": 0.8267129390798668,
+                "true_negatives": 76397,
+                "false_positives": 2163,
+                "false_negatives": 5227,
+                "true_positives": 17628
             },
             "0.5": {
-                "precision": 0.9115409565371233,
-                "recall": 0.6763071537956683,
-                "f1": 0.7764995478750125,
-                "true_negatives": 77060,
-                "false_positives": 1500,
-                "false_negatives": 7398,
-                "true_positives": 15457
+                "precision": 0.9148387096774193,
+                "recall": 0.744519798731131,
+                "f1": 0.8209383669038717,
+                "true_negatives": 76976,
+                "false_positives": 1584,
+                "false_negatives": 5839,
+                "true_positives": 17016
             },
             "0.55": {
-                "precision": 0.940272373540856,
-                "recall": 0.6343907241303872,
-                "f1": 0.7576224689745265,
-                "true_negatives": 77639,
-                "false_positives": 921,
-                "false_negatives": 8356,
-                "true_positives": 14499
+                "precision": 0.9344983153446406,
+                "recall": 0.7159921242616495,
+                "f1": 0.810781350641629,
+                "true_negatives": 77413,
+                "false_positives": 1147,
+                "false_negatives": 6491,
+                "true_positives": 16364
             },
             "0.6": {
-                "precision": 0.9595909381435977,
-                "recall": 0.5912054255086414,
-                "f1": 0.7316439246263807,
-                "true_negatives": 77991,
-                "false_positives": 569,
-                "false_negatives": 9343,
-                "true_positives": 13512
+                "precision": 0.951982031202574,
+                "recall": 0.6861518267337563,
+                "f1": 0.7974979658258747,
+                "true_negatives": 77769,
+                "false_positives": 791,
+                "false_negatives": 7173,
+                "true_positives": 15682
             }
         }
     },
     "top_features": [
         {
-            "feature": "tld_length",
-            "importance": 0.14246900887829497
+            "feature": "suspicious_word_count",
+            "importance": 0.12074489929958267
         },
         {
-            "feature": "suspicious_word_count",
-            "importance": 0.14017389768957514
+            "feature": "tld_length",
+            "importance": 0.11848932309374251
         },
         {
             "feature": "digit_count",
-            "importance": 0.08808278371362471
+            "importance": 0.08066537795545611
         },
         {
             "feature": "dot_count",
-            "importance": 0.08059864817148069
-        },
-        {
-            "feature": "hostname_digit_count",
-            "importance": 0.05252273751605176
-        },
-        {
-            "feature": "path_digit_count",
-            "importance": 0.05123338225655836
+            "importance": 0.07599865265361355
         },
         {
             "feature": "slash_count",
-            "importance": 0.04670250326089734
+            "importance": 0.052224447969085847
         },
         {
-            "feature": "path_length",
-            "importance": 0.034099380403425715
+            "feature": "path_digit_count",
+            "importance": 0.04525418533387511
+        },
+        {
+            "feature": "hostname_digit_count",
+            "importance": 0.04441015899204108
         },
         {
             "feature": "special_character_ratio",
-            "importance": 0.03258920703598074
+            "importance": 0.038301445250812284
         },
         {
-            "feature": "url_length",
-            "importance": 0.03248085328944569
+            "feature": "path_length",
+            "importance": 0.037929017909338454
         },
         {
             "feature": "special_character_count",
-            "importance": 0.029798786511867865
-        },
-        {
-            "feature": "hyphen_count",
-            "importance": 0.0285621242054316
+            "importance": 0.03453247286802708
         },
         {
             "feature": "path_entropy",
-            "importance": 0.025745760571500187
+            "importance": 0.03309197123161926
+        },
+        {
+            "feature": "url_length",
+            "importance": 0.03273653794449154
+        },
+        {
+            "feature": "hyphen_count",
+            "importance": 0.032130642507291696
         },
         {
             "feature": "entropy",
-            "importance": 0.02458539375856997
+            "importance": 0.031749219572398554
         },
         {
-            "feature": "query_length",
-            "importance": 0.022332947800655742
+            "feature": "hostname_entropy",
+            "importance": 0.027031902606001017
         }
     ],
-    "execution_time_seconds": 172.14
+    "execution_time_seconds": 104.59
 }
