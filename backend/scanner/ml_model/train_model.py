@@ -1,29 +1,34 @@
+import gc
+import json
 import os
 import re
-import gc
 import time
-import json
 from datetime import datetime
 
 import joblib
 import numpy as np
 import pandas as pd
-
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
     classification_report,
     confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
 )
 from sklearn.model_selection import train_test_split
 
-from feature_extraction import (
-    extract_features,
-    get_feature_names,
-)
+try:
+    from .feature_extraction import (
+        extract_features,
+        get_feature_names,
+    )
+except ImportError:
+    from feature_extraction import (
+        extract_features,
+        get_feature_names,
+    )
 
 
 # ============================================================
@@ -65,7 +70,7 @@ MAX_TREE_DEPTH = 16
 MIN_SAMPLES_LEAF = 20
 N_JOBS = 1
 
-# Must match PHISHING_THRESHOLD in predict.py.
+# Must match DEFAULT_PHISHING_THRESHOLD in predict.py.
 PHISHING_THRESHOLD = 0.50
 
 EXPECTED_FEATURE_COUNT = 34
@@ -92,7 +97,6 @@ def normalize_url_for_features(value):
     The feature extractor performs its own normalization,
     including canonicalizing a leading www. hostname prefix.
     """
-
     url = str(value).strip()
 
     url = re.sub(
@@ -114,7 +118,6 @@ def normalize_url_for_features(value):
 
 def is_usable_url(value):
     """Reject empty, excessively long, or corrupted URL rows."""
-
     if not isinstance(value, str):
         return False
 
@@ -145,7 +148,6 @@ def is_usable_url(value):
 # ============================================================
 
 def load_and_clean_dataset():
-
     print("\nLoading dataset...")
 
     if not os.path.isfile(DATASET_PATH):
@@ -169,9 +171,7 @@ def load_and_clean_dataset():
 
     original_count = len(df)
 
-    df = df.dropna(
-        subset=["URL", "Label"]
-    ).copy()
+    df = df.dropna(subset=["URL", "Label"]).copy()
 
     print(
         "Rows removed due to missing values: "
@@ -206,10 +206,7 @@ def load_and_clean_dataset():
 
     # Remove URLs whose exact string has conflicting labels.
     label_counts = df.groupby("URL")["Label"].nunique()
-
-    conflicting_urls = label_counts[
-        label_counts > 1
-    ].index
+    conflicting_urls = label_counts[label_counts > 1].index
 
     print(
         "URLs with conflicting labels: "
@@ -217,9 +214,7 @@ def load_and_clean_dataset():
     )
 
     if len(conflicting_urls) > 0:
-        df = df[
-            ~df["URL"].isin(conflicting_urls)
-        ].copy()
+        df = df[~df["URL"].isin(conflicting_urls)].copy()
 
     before_deduplication = len(df)
 
@@ -247,7 +242,6 @@ def load_and_clean_dataset():
     print(f"\nCleaned dataset rows: {len(df):,}")
 
     print("\nLabel distribution:")
-
     print(
         df["target"]
         .value_counts()
@@ -267,7 +261,6 @@ def load_and_clean_dataset():
 # ============================================================
 
 def build_feature_matrix(df, feature_names):
-
     print("\n" + "=" * 70)
     print("EXTRACTING URL FEATURES")
     print("=" * 70)
@@ -277,8 +270,12 @@ def build_feature_matrix(df, feature_names):
     total_urls = len(df)
     num_features = len(feature_names)
 
-    # Pre-allocate a contiguous float32 array directly so Pandas does not
-    # construct an intermediate list of Python lists or an object-dtype array.
+    if num_features != EXPECTED_FEATURE_COUNT:
+        raise ValueError(
+            f"Expected {EXPECTED_FEATURE_COUNT} features, "
+            f"but received {num_features}."
+        )
+
     feature_array = np.empty(
         (total_urls, num_features),
         dtype=np.float32,
@@ -302,6 +299,16 @@ def build_feature_matrix(df, feature_names):
                 f"{total_urls:,} URLs"
             )
 
+    if feature_array.size == 0:
+        raise ValueError(
+            "Feature extraction returned no data."
+        )
+
+    if not np.isfinite(feature_array).all():
+        raise ValueError(
+            "NaN or infinite values detected in the feature matrix."
+        )
+
     X = pd.DataFrame(
         feature_array,
         columns=feature_names,
@@ -309,16 +316,6 @@ def build_feature_matrix(df, feature_names):
     )
 
     y = df["target"].to_numpy(dtype=np.int8)
-
-    if X.empty:
-        raise ValueError(
-            "Feature extraction returned no data."
-        )
-
-    if np.isnan(feature_array).any():
-        raise ValueError(
-            "Missing values detected in the feature matrix."
-        )
 
     if not all(
         pd.api.types.is_numeric_dtype(dtype)
@@ -331,9 +328,8 @@ def build_feature_matrix(df, feature_names):
     print(f"\nFeature matrix shape: {X.shape}")
     print(f"Target vector shape: {y.shape}")
     print(f"Number of features: {num_features}")
-
     print(
-        f"Feature extraction time: "
+        "Feature extraction time: "
         f"{time.time() - start_time:.2f} seconds"
     )
 
@@ -345,11 +341,9 @@ def build_feature_matrix(df, feature_names):
 # ============================================================
 
 def evaluate_model(model, X_test, y_test):
-
     print("\nGenerating phishing probabilities...")
 
     probabilities = model.predict_proba(X_test)
-
     classes = list(model.classes_)
 
     if 1 not in classes:
@@ -358,46 +352,22 @@ def evaluate_model(model, X_test, y_test):
         )
 
     phishing_index = classes.index(1)
-
     phishing_probabilities = probabilities[:, phishing_index]
 
-    # Main metrics use the same threshold as predict.py.
     y_pred = (
         phishing_probabilities >= PHISHING_THRESHOLD
     ).astype(int)
 
     accuracy = accuracy_score(y_test, y_pred)
+    precision = precision_score(y_test, y_pred, zero_division=0)
+    recall = recall_score(y_test, y_pred, zero_division=0)
+    f1 = f1_score(y_test, y_pred, zero_division=0)
 
-    precision = precision_score(
-        y_test,
-        y_pred,
-        zero_division=0,
-    )
-
-    recall = recall_score(
-        y_test,
-        y_pred,
-        zero_division=0,
-    )
-
-    f1 = f1_score(
-        y_test,
-        y_pred,
-        zero_division=0,
-    )
-
-    cm = confusion_matrix(
-        y_test,
-        y_pred,
-        labels=[0, 1],
-    )
-
+    cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
     tn, fp, fn, tp = cm.ravel()
 
     false_positive_rate = (
-        fp / (tn + fp)
-        if (tn + fp) > 0
-        else 0.0
+        fp / (tn + fp) if (tn + fp) > 0 else 0.0
     )
 
     print("\n" + "=" * 70)
@@ -419,7 +389,6 @@ def evaluate_model(model, X_test, y_test):
     print(f"Actual Phishing   {fn:11,d} {tp:9,d}")
 
     print("\nClassification report:")
-
     print(
         classification_report(
             y_test,
@@ -430,13 +399,9 @@ def evaluate_model(model, X_test, y_test):
         )
     )
 
-    print(
-        f"False positive rate: {false_positive_rate:.4f}"
-    )
+    print(f"False positive rate: {false_positive_rate:.4f}")
 
-    # Compare thresholds on the same held-out test set.
     print("\nThreshold comparison:")
-
     print(
         f"{'Threshold':<12}"
         f"{'Precision':<12}"
@@ -449,7 +414,6 @@ def evaluate_model(model, X_test, y_test):
     threshold_results = {}
 
     for threshold in THRESHOLDS_TO_COMPARE:
-
         threshold_pred = (
             phishing_probabilities >= threshold
         ).astype(int)
@@ -459,27 +423,18 @@ def evaluate_model(model, X_test, y_test):
             threshold_pred,
             labels=[0, 1],
         )
-
         threshold_tn, threshold_fp, threshold_fn, threshold_tp = (
             threshold_cm.ravel()
         )
 
         threshold_precision = precision_score(
-            y_test,
-            threshold_pred,
-            zero_division=0,
+            y_test, threshold_pred, zero_division=0
         )
-
         threshold_recall = recall_score(
-            y_test,
-            threshold_pred,
-            zero_division=0,
+            y_test, threshold_pred, zero_division=0
         )
-
         threshold_f1 = f1_score(
-            y_test,
-            threshold_pred,
-            zero_division=0,
+            y_test, threshold_pred, zero_division=0
         )
 
         print(
@@ -521,7 +476,6 @@ def evaluate_model(model, X_test, y_test):
 # ============================================================
 
 def display_feature_importance(model, feature_names):
-
     print("\n" + "=" * 70)
     print("FEATURE IMPORTANCE")
     print("=" * 70)
@@ -551,7 +505,6 @@ def display_feature_importance(model, feature_names):
 # ============================================================
 
 def main():
-
     start_time = time.time()
 
     print("=" * 70)
@@ -605,7 +558,6 @@ def main():
     print(f"Training samples: {training_samples_count:,}")
     print(f"Testing samples : {testing_samples_count:,}")
 
-    # Convert splits to compact NumPy arrays before fitting.
     X_train_np = X_train.to_numpy(dtype=np.float32)
     y_train_np = np.asarray(y_train, dtype=np.int8)
     X_test_np = X_test.to_numpy(dtype=np.float32)
@@ -638,36 +590,24 @@ def main():
 
     # Step 6: Train the model.
     training_start = time.time()
-
     print("\nTraining model...")
-
     model.fit(X_train_np, y_train_np)
-
     print(
-        f"\nTraining completed in "
+        "Training completed in "
         f"{time.time() - training_start:.2f} seconds."
     )
 
-    # Free training split before evaluation to conserve RAM.
     del X_train_np, y_train_np
     gc.collect()
 
     # Step 7: Evaluate on held-out test data.
-    metrics = evaluate_model(
-        model,
-        X_test_np,
-        y_test_np,
-    )
+    metrics = evaluate_model(model, X_test_np, y_test_np)
 
-    # Free test split before saving and reloading the model.
     del X_test_np, y_test_np
     gc.collect()
 
     # Step 8: Display feature importance.
-    importance_df = display_feature_importance(
-        model,
-        feature_names,
-    )
+    importance_df = display_feature_importance(model, feature_names)
 
     # Step 9: Save to a temporary file first.
     print("\n" + "=" * 70)
@@ -695,11 +635,9 @@ def main():
             compress=3,
         )
 
-        # Release in-memory model before reloading for validation.
         del model
         gc.collect()
 
-        # Verify that the temporary model can be loaded.
         saved_object = joblib.load(TEMP_MODEL_PATH)
 
         if (
@@ -707,23 +645,17 @@ def main():
             or "model" not in saved_object
             or "metadata" not in saved_object
         ):
-            raise ValueError(
-                "Saved model validation failed."
-            )
+            raise ValueError("Saved model validation failed.")
 
         loaded_model = saved_object["model"]
 
         if loaded_model.n_features_in_ != EXPECTED_FEATURE_COUNT:
-            raise ValueError(
-                "Saved model feature count is incorrect."
-            )
+            raise ValueError("Saved model feature count is incorrect.")
 
         del loaded_model, saved_object
         gc.collect()
 
-        # Replace the current model only after validation.
         os.replace(TEMP_MODEL_PATH, MODEL_PATH)
-
         print(f"\nModel saved successfully:\n{MODEL_PATH}")
 
     except Exception:
@@ -771,16 +703,8 @@ def main():
     print(f"Precision: {metrics['precision']:.4f}")
     print(f"Recall: {metrics['recall']:.4f}")
     print(f"F1 Score: {metrics['f1']:.4f}")
-    print(
-        f"False positive rate: "
-        f"{metrics['false_positive_rate']:.4f}"
-    )
-
-    print(
-        f"Total execution time: "
-        f"{time.time() - start_time:.2f} seconds"
-    )
-
+    print(f"False positive rate: {metrics['false_positive_rate']:.4f}")
+    print(f"Total execution time: {time.time() - start_time:.2f} seconds")
     print(f"\nTraining report saved to:\n{REPORT_PATH}")
 
     print("\n" + "=" * 70)
