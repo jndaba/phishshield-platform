@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from sklearn.ensemble import RandomForestClassifier
@@ -60,8 +61,9 @@ REPORT_PATH = os.path.join(
 TEST_SIZE = 0.20
 RANDOM_STATE = 42
 NUMBER_OF_TREES = 100
-MAX_TREE_DEPTH = 22
-MIN_SAMPLES_LEAF = 5
+MAX_TREE_DEPTH = 16
+MIN_SAMPLES_LEAF = 20
+N_JOBS = 1
 
 # Must match PHISHING_THRESHOLD in predict.py.
 PHISHING_THRESHOLD = 0.50
@@ -272,45 +274,48 @@ def build_feature_matrix(df, feature_names):
 
     start_time = time.time()
 
-    feature_matrix = []
     total_urls = len(df)
+    num_features = len(feature_names)
 
-    for index, url in enumerate(
-        df["feature_url"],
-        start=1,
-    ):
+    # Pre-allocate a contiguous float32 array directly so Pandas does not
+    # construct an intermediate list of Python lists or an object-dtype array.
+    feature_array = np.empty(
+        (total_urls, num_features),
+        dtype=np.float32,
+    )
 
+    for index, url in enumerate(df["feature_url"]):
         features = extract_features(url)
 
-        if len(features) != len(feature_names):
+        if len(features) != num_features:
             raise ValueError(
-                f"Feature mismatch at row {index}: "
-                f"expected {len(feature_names)}, "
+                f"Feature mismatch at row {index + 1}: "
+                f"expected {num_features}, "
                 f"received {len(features)}."
             )
 
-        feature_matrix.append(features)
+        feature_array[index] = features
 
-        if index % 50000 == 0:
+        if (index + 1) % 50000 == 0:
             print(
-                f"Processed {index:,} / "
+                f"Processed {index + 1:,} / "
                 f"{total_urls:,} URLs"
             )
 
     X = pd.DataFrame(
-        feature_matrix,
+        feature_array,
         columns=feature_names,
-        dtype="float32",
+        copy=False,
     )
 
-    y = df["target"].reset_index(drop=True)
+    y = df["target"].to_numpy(dtype=np.int8)
 
     if X.empty:
         raise ValueError(
             "Feature extraction returned no data."
         )
 
-    if X.isnull().any().any():
+    if np.isnan(feature_array).any():
         raise ValueError(
             "Missing values detected in the feature matrix."
         )
@@ -325,7 +330,7 @@ def build_feature_matrix(df, feature_names):
 
     print(f"\nFeature matrix shape: {X.shape}")
     print(f"Target vector shape: {y.shape}")
-    print(f"Number of features: {len(feature_names)}")
+    print(f"Number of features: {num_features}")
 
     print(
         f"Feature extraction time: "
@@ -600,6 +605,15 @@ def main():
     print(f"Training samples: {training_samples_count:,}")
     print(f"Testing samples : {testing_samples_count:,}")
 
+    # Convert splits to compact NumPy arrays before fitting.
+    X_train_np = X_train.to_numpy(dtype=np.float32)
+    y_train_np = np.asarray(y_train, dtype=np.int8)
+    X_test_np = X_test.to_numpy(dtype=np.float32)
+    y_test_np = np.asarray(y_test, dtype=np.int8)
+
+    del X_train, X_test, y_train, y_test
+    gc.collect()
+
     # Step 5: Configure the Random Forest (memory-safe parameters).
     print("\n" + "=" * 70)
     print("TRAINING RANDOM FOREST")
@@ -608,16 +622,17 @@ def main():
     print("Algorithm: Random Forest")
     print(f"Number of trees: {NUMBER_OF_TREES}")
     print(f"Max depth: {MAX_TREE_DEPTH}")
+    print(f"Min samples leaf: {MIN_SAMPLES_LEAF}")
     print("Class weight: None")
     print(f"Random state: {RANDOM_STATE}")
-    print("Parallel processing: 2 workers")
+    print(f"Parallel processing: {N_JOBS} worker(s)")
 
     model = RandomForestClassifier(
         n_estimators=NUMBER_OF_TREES,
         max_depth=MAX_TREE_DEPTH,
         min_samples_leaf=MIN_SAMPLES_LEAF,
         random_state=RANDOM_STATE,
-        n_jobs=2,
+        n_jobs=N_JOBS,
         class_weight=None,
     )
 
@@ -626,7 +641,7 @@ def main():
 
     print("\nTraining model...")
 
-    model.fit(X_train, y_train)
+    model.fit(X_train_np, y_train_np)
 
     print(
         f"\nTraining completed in "
@@ -634,18 +649,18 @@ def main():
     )
 
     # Free training split before evaluation to conserve RAM.
-    del X_train, y_train
+    del X_train_np, y_train_np
     gc.collect()
 
     # Step 7: Evaluate on held-out test data.
     metrics = evaluate_model(
         model,
-        X_test,
-        y_test,
+        X_test_np,
+        y_test_np,
     )
 
     # Free test split before saving and reloading the model.
-    del X_test, y_test
+    del X_test_np, y_test_np
     gc.collect()
 
     # Step 8: Display feature importance.
@@ -665,6 +680,7 @@ def main():
         "algorithm": "RandomForestClassifier",
         "n_estimators": NUMBER_OF_TREES,
         "max_depth": MAX_TREE_DEPTH,
+        "min_samples_leaf": MIN_SAMPLES_LEAF,
         "random_state": RANDOM_STATE,
         "training_date": datetime.now().isoformat(timespec="seconds"),
     }
@@ -697,7 +713,7 @@ def main():
 
         loaded_model = saved_object["model"]
 
-        if len(loaded_model.feature_names_in_) != EXPECTED_FEATURE_COUNT:
+        if loaded_model.n_features_in_ != EXPECTED_FEATURE_COUNT:
             raise ValueError(
                 "Saved model feature count is incorrect."
             )
